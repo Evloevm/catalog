@@ -22,10 +22,9 @@ a{color:var(--lime)}
 .find{padding:0 16px}
 .find input{width:100%;min-height:48px;padding:0 18px;border:1px solid var(--line);border-radius:24px;background:var(--card);color:var(--ink);font:inherit;font-size:16px}
 .find input::placeholder{color:var(--dim);opacity:1}
-.ask{background:var(--card);border-radius:18px;padding:20px;margin-bottom:32px}
-.ask h2{margin:0;font-size:22px;line-height:1.2}
-.ask p{margin:8px 0 16px;color:var(--dim)}
-.ask .buy{max-width:320px}
+.ask{background:var(--card);border-radius:18px;padding:16px;margin-top:20px}
+.ask h2{margin:0;font-size:20px;line-height:1.2}
+.ask p{margin:4px 0 12px;color:var(--dim)}
 #note{color:var(--dim)}
 #note p{margin:4px 0 12px}
 #note .buy{max-width:320px;margin-bottom:20px}
@@ -57,6 +56,7 @@ table{width:100%;border-collapse:collapse;margin:14px 0}
 th,td{padding:10px 0;border-top:1px solid var(--line);text-align:left;font-weight:400}
 td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ours th,.ours td{font-weight:800;font-size:20px}
+.ours small{font-weight:400}
 small{display:block;color:var(--dim);font-size:13px}
 .buy,.close{width:100%;min-height:50px;border-radius:25px;border:0;font-weight:700}
 .buy{background:var(--lime);color:#14170a}
@@ -66,10 +66,9 @@ small{display:block;color:var(--dim);font-size:13px}
 <body>
 <header>
   <h1>Breaking <span>Store</span></h1>
-  <p>Выберите товар и напишите нам в Telegram. Мы также продаём <a href="https://www.ozon.ru/seller/breakingstore/" target="_blank" rel="noopener">на Ozon</a>.</p>
+  <p>Выберите товар и напишите нам в Telegram. Гарантия 1 год. Мы также продаём <a href="https://www.ozon.ru/seller/breakingstore/" target="_blank" rel="noopener">на Ozon</a>.</p>
 </header>
-<main><div class="bar"><div class="find"><input id="q" type="search" placeholder="Найти, например айфон 17 про" aria-label="Поиск по каталогу" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div><nav id="cats" aria-label="Категории"></nav></div><div id="note" aria-live="polite"></div><div class="grid" id="grid"></div>
-<section class="ask" id="ask"><h2>Не нашли нужный товар?</h2><p>Напишите нам в личные сообщения, какая модель нужна. Привезём под заказ.</p><button class="buy" id="askBtn">Написать в Telegram</button></section></main>
+<main><section class="ask" id="ask"><h2>Не нашли нужный товар?</h2><p>Напишите, какой товар нужен. Достанем всё.</p><button class="buy" id="askBtn">Написать в Telegram</button></section><div class="bar"><div class="find"><input id="q" type="search" placeholder="Найти, например айфон 17 про" aria-label="Поиск по каталогу" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div><nav id="cats" aria-label="Категории"></nav></div><div id="note" aria-live="polite"></div><div class="grid" id="grid"></div></main>
 <dialog id="card" aria-labelledby="title"></dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -155,7 +154,7 @@ function draw(){
   $('note').replaceChildren();
   if(res&&(!res.exact||!list.length)){
     const b=el('button','buy','Написать в Telegram');b.onclick=ask;
-    $('note').append(el('p','',list.length?'Точного совпадения нет, вот похожее. Можем привезти под заказ.':'В каталоге такого нет. Напишите нам, поищем под заказ.'),b)}
+    $('note').append(el('p','',list.length?'Точного совпадения нет, вот похожее. Напишите нам, достанем нужное.':'В каталоге такого нет, но мы достанем. Напишите нам.'),b)}
   $('ask').hidden=!!$('note').firstChild; // одного приглашения на экране хватит
   $('grid').replaceChildren(...list.map(g=>{
     const p=g.find(p=>hit.has(p)),b=el('button','item'),t=el('div','body');
@@ -169,7 +168,7 @@ function show(g,p){
   top.append(photo(p));info.append(h,el('div','spec',p.spec));
   if(g.length>1){const c=el('div','colors');c.append(...g.map(v=>{const b=el('button','',v.color||'стандарт');b.setAttribute('aria-pressed',v===p);
     b.onclick=()=>{const y=d.scrollTop;show(g,v);d.scrollTop=y;d.querySelector('.colors [aria-pressed=true]').focus({preventScroll:true})};return b}));info.append(c)}
-  t.append(row('У нас',null,ours(p)==null?'по запросу':rub(ours(p)),'ours'));
+  t.append(row('У нас',el('small','','Гарантия 1 год'),ours(p)==null?'по запросу':rub(ours(p)),'ours'));
   if(fresh(p)){const n=el('small','',(shop(p)==='Ozon'?'С картой банка, на ':'Цена на ')+seen(p));
     if(/^https:\/\//.test(p.market_url)){const a=el('a','','Проверить');a.href=p.market_url;a.target='_blank';a.rel='noopener';n.append('. ',a)}
     t.append(row(shop(p),n,rub(p.market_price)))}
