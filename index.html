@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Breaking Store</title>
+<script async src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b0914;--card:#171327;--line:#332c4d;--ink:#f5f3fb;--dim:#aca5c2;--lime:#c8ee3e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+header,main{max-width:860px;margin:auto;padding:0 16px}
+header{padding-top:24px}
+h1{margin:0;font-size:clamp(28px,9vw,44px);line-height:1;font-weight:800;letter-spacing:.01em;text-transform:uppercase}
+h1 span{color:var(--lime)}
+h1::after{content:"";display:block;width:72px;height:4px;background:var(--lime);margin:12px 0}
+header p{margin:0;color:var(--dim)}
+a{color:var(--lime)}
+.bar{position:sticky;top:0;z-index:1;margin:8px -16px 4px;padding-top:8px;background:var(--bg)}
+.find{padding:0 16px}
+.find input{width:100%;min-height:48px;padding:0 18px;border:1px solid var(--line);border-radius:24px;background:var(--card);color:var(--ink);font:inherit;font-size:16px}
+.find input::placeholder{color:var(--dim);opacity:1}
+#note{color:var(--dim)}
+#note p{margin:4px 0 12px}
+#note .buy{max-width:320px;margin-bottom:20px}
+nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:12px 16px}
+nav button{flex:none;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:22px;background:none}
+nav button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:#14170a;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:20px 12px;padding-bottom:40px}
+.item{display:flex;flex-direction:column;text-align:left;padding:0;border:0;background:none}
+.photo{position:relative;aspect-ratio:3/4;width:100%;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 60% 65%,#3a2a78,#0f0b1e 70%)}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.plate{position:absolute;inset:0;padding:16px;font-weight:800;font-size:22px;line-height:1.1}
+.plate span{display:block;margin-top:8px;font-size:14px;font-weight:600;color:var(--lime)}
+.body{padding:10px 2px 0}
+.name{font-weight:700}
+.spec{font-size:14px;color:var(--dim)}
+.price{margin-top:6px;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.market{font-size:14px;color:var(--dim)}
+.save{font-size:14px;font-weight:600;color:var(--lime)}
+dialog{width:100%;max-width:520px;max-height:94dvh;margin:auto auto 0;padding:0;border:0;border-radius:18px 18px 0 0;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#000b}
+.top{padding:16px 16px 0}
+.top .photo{width:min(62%,38dvh);margin:auto}
+.info{padding:16px 16px calc(12px + env(safe-area-inset-bottom))}
+.info h2{margin:0;font-size:24px;line-height:1.15}
+.colors{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.colors button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:none}
+.colors button[aria-pressed=true]{border:2px solid var(--lime);font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0}
+th,td{padding:10px 0;border-top:1px solid var(--line);text-align:left;font-weight:400}
+td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ours th,.ours td{font-weight:800;font-size:20px}
+small{display:block;color:var(--dim);font-size:13px}
+.buy,.close{width:100%;min-height:50px;border-radius:25px;border:0;font-weight:700}
+.buy{background:var(--lime);color:#14170a}
+.close{background:none;font-weight:500}
+</style>
+</head>
+<body>
+<header>
+  <h1>Breaking <span>Store</span></h1>
+  <p>Цену и срок подтвердим в чате. Мы также продаём <a href="https://www.ozon.ru/seller/breakingstore/" target="_blank" rel="noopener">на Ozon</a>.</p>
+</header>
+<main><div class="bar"><div class="find"><input id="q" type="search" placeholder="Найти, например айфон 17 про" aria-label="Поиск по каталогу" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div><nav id="cats" aria-label="Категории"></nav></div><div id="note" aria-live="polite"></div><div class="grid" id="grid"></div></main>
+<dialog id="card" aria-labelledby="title"></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const rub=n=>n.toLocaleString('ru-RU')+'\u00a0₽';
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function photo(p){
+  const box=el('div','photo'),plate=el('div','plate',p.name),i=el('img');
+  plate.append(el('span','',p.spec));
+  i.alt='';i.loading='lazy';i.referrerPolicy='no-referrer';i.onerror=()=>i.remove();
+  box.append(plate);if(p.photo){i.src=p.photo;box.append(i)}return box}
+// Сравнение показываем, только если цену маркетплейса проверяли не раньше недели назад.
+const seen=p=>p.market_date||data.market_date;
+const fresh=p=>{const [d,m,y]=seen(p).split('.');return !!p.market_price&&Date.now()-new Date(y,m-1,d)<8*864e5};
+const shop=p=>p.market_name||data.market_name;
+let data,cat='Все',query='';
+
+// ---------- Поиск с опечатками ----------
+// Как ещё называют товары. Слева слово из каталога, справа варианты.
+const ALSO={iphone:'айфон apple эпл яблоко смартфон телефон',pro:'про',max:'макс',plus:'плюс',air:'эйр аир',
+dyson:'дайсон',samsung:'самсунг',galaxy:'галакси гэлакси',redmi:'редми xiaomi сяоми ксиоми',xiaomi:'сяоми ксиоми ксяоми',poco:'поко',watch:'вотч часы',bork:'борк borg борг',airpods:'аирподс эйрподс наушники',ipad:'айпад планшет',macbook:'макбук ноутбук',honor:'хонор',huawei:'хуавей',jbl:'джибиэль колонка',supersonic:'суперсоник фен',airwrap:'эйрврап аирврап стайлер',playstation:'плейстейшн плейстейшен плей стейшн play station ps пс плойка сони sony приставка консоль',slim:'слим',digital:'диджитал цифровая',
+станция:'алиса колонка station yandex',лайт:'lite light',мини:'mini',стрит:'street',дуо:'duo',яндекс:'yandex алиса',лампа:'светильник',
+черный:'black',белый:'white',синий:'blue',голубой:'blue',розовый:'pink',зеленый:'green',фиолетовый:'purple сиреневый',оранжевый:'orange',
+серебристый:'silver серебряный',золотой:'gold',бордовый:'red красный вишневый',красный:'red',серый:'gray grey',коралловый:'coral',бежевый:'beige'};
+const SKIP=new Set('гб gb тб tb вт и с на в для без цвет купить цена'.split(' '));
+const RU='йцукенгшщзхъфывапролджэячсмитьбю',EN="qwertyuiop[]asdfghjkl;'zxcvbnm,.";
+const swap=t=>[...t].map(c=>{const a=EN.indexOf(c),b=RU.indexOf(c);return a>=0?RU[a]:b>=0?EN[b]:c}).join('');
+const TR={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sh',ъ:'',ы:'i',ь:'',э:'e',ю:'yu',я:'ya'};
+const clean=t=>t.toLowerCase().replace(/ё/g,'е');
+const words=t=>(clean(t).replace(/(\d+)\s*(тб|tb)/g,'$1000').match(/[a-zа-я]+|\d+/g)||[]).filter(w=>!SKIP.has(w));
+// Приводим слово к общему виду: без окончания, латиницей, без двойных букв.
+const norm=w=>/\d/.test(w)?w:[...(w.length>4?w.replace(/(ый|ий|ой|ая|яя|ое|ую|ые)$/,''):w)].map(c=>TR[c]??c).join('').replace(/ph/g,'f').replace(/y/g,'i').replace(/(.)\1+/g,'$1');
+function dist(a,b){ // число ошибок: замена, пропуск, лишняя буква, перестановка
+  const d=[...Array(a.length+1)].map((_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]!==b[j-1]));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}
+  return d[a.length][b.length]}
+let vocab,colors;
+const FAMILY=new Set(['iphone','dyson','samsung','redmi','xiaomi','poco','watch','bork','airpods','ipad','macbook','honor','huawei','jbl','playstation','станция','яндекс','лампа'].flatMap(w=>[w,...words(ALSO[w]||'')]).map(norm));
+// Что важнее, если всё сразу не совпало: тип товара, потом модель, память, цвет.
+const weight=t=>{const a=[...t.set];return !a.length?0:a.some(w=>FAMILY.has(w))?20:a.every(w=>colors.has(w))?1:a.every(w=>/^\d{3}/.test(w))?2:4};
+function buildIndex(){vocab=new Set();colors=new Set();
+  for(const p of data.products){p.words=new Set();
+    for(const w of words([p.name,p.spec,p.color,p.category].join(' ')))for(const v of [w,...words(ALSO[w]||'')]){p.words.add(norm(v));vocab.add(norm(v));if(words(p.color).includes(w))colors.add(norm(v))}}}
+function cost(t,w){
+  if(t===w)return 0;
+  if(w.startsWith(t))return 1;
+  if(/\d/.test(t)||/\d/.test(w))return /^\d{3,}$/.test(t)&&/^\d+$/.test(w)&&dist(t,w)===1?2:99; // 265 → 256, но 15 ≠ 16
+  const n=t.length,max=n<3?0:n<6?1:n<9?2:3;
+  let c=dist(t,w);c=c<=max&&(c<2||t[0]===w[0])?1+c:99; // дайсон не айфон
+  if(n>3&&w.length>n+1&&dist(t,w.slice(0,n))<=1)c=Math.min(c,2.5);
+  return c}
+function match(t){let best=99,set=new Set();
+  for(const w of vocab){const c=cost(t,w);if(c<best){best=c;set=new Set([w])}else if(c===best&&c<99)set.add(w)}
+  return {best,set}}
+function tokens(q){return words(q).flatMap(w=>{const t=norm(w),m=match(t);
+  if(m.best>1)for(let i=2;i<=w.length-2;i++){const a=match(norm(w.slice(0,i))),b=match(norm(w.slice(i)));if(!a.best&&!b.best)return[a,b]} // промакс → про макс
+  return[m]})}
+function run(q){
+  const ts=tokens(q);if(!ts.length)return{items:[],exact:false,cost:1e6};
+  const full=ts.every(t=>t.set.size)?ts.reduce((s,t)=>s+weight(t),0):-1;
+  let top=0,items=[];
+  for(const p of data.products){const n=ts.reduce((s,t)=>s+([...t.set].some(w=>p.words.has(w))?weight(t):0),0);
+    if(n>top){top=n;items=[p]}else if(n&&n===top)items.push(p)}
+  return{items,exact:top===full,cost:ts.reduce((s,t)=>s+t.best,0)}}
+function search(q){const a=run(q),b=run(swap(clean(q)));return b.cost<a.cost?b:a} // забыли сменить раскладку
+// ----------------------------------------
+
+// Своя цена, либо цена Ozon минус discount_percent, либо «по запросу».
+function ours(p){
+  if(p.price!=null)return p.price;
+  if(data.discount_percent==null||!p.market_price)return null;
+  return Math.floor(p.market_price*(100-data.discount_percent)/10000)*100}
+const priceText=p=>ours(p)==null?'Цена по запросу':rub(ours(p));
+function plural(n){const a=n%10,b=n%100;return n+(a===1&&b!==11?' цвет':a>1&&a<5&&(b<12||b>14)?' цвета':' цветов')}
+function draw(){
+  const cats=['Все',...new Set(data.products.map(p=>p.category))];
+  $('cats').replaceChildren(...cats.map(c=>{const b=el('button','',c);b.setAttribute('aria-pressed',c===cat);b.onclick=()=>{cat=c;draw()};return b}));
+  const groups=new Map();
+  const res=words(query).length||query.trim()?search(query):null,hit=new Set(res?res.items:data.products);
+  for(const p of data.products)if(cat==='Все'||p.category===cat){const k=p.name+'|'+p.spec;groups.has(k)?groups.get(k).push(p):groups.set(k,[p])}
+  const list=[...groups.values()].filter(g=>g.some(p=>hit.has(p)));
+  $('note').replaceChildren();
+  if(res&&(!res.exact||!list.length)){
+    const b=el('button','buy','Спросить в чате');b.onclick=()=>send('find:'+query.trim().slice(0,200),'find');
+    $('note').append(el('p','',list.length?'Точного совпадения нет, вот похожее. Можем привезти под заказ.':'В каталоге такого нет. Напишите нам, поищем под заказ.'),b)}
+  $('grid').replaceChildren(...list.map(g=>{
+    const p=g.find(p=>hit.has(p)),b=el('button','item'),t=el('div','body');
+    t.append(el('div','name',p.name),el('div','spec',p.spec+(g.length>1?' · '+plural(g.length):'')),el('div','price',priceText(p)));
+    if(fresh(p))t.append(el('div','market',shop(p)+(shop(p)==='Ozon'?' с картой: ':': ')+rub(p.market_price)));
+    const o=ours(p);if(o!=null&&fresh(p)&&p.market_price>o)t.append(el('div','save','Дешевле на '+rub(p.market_price-o)));
+    b.append(photo(p),t);b.onclick=()=>show(g,p);return b}))}
+function row(label,note,value,cls){const r=el('tr',cls),h=el('th','',label);h.scope='row';if(note)h.append(note);r.append(h,el('td','',value));return r}
+function show(g,p){
+  const d=$('card'),top=el('div','top'),info=el('div','info'),t=el('table'),h=el('h2','',p.name);h.id='title';
+  top.append(photo(p));info.append(h,el('div','spec',p.spec));
+  if(g.length>1){const c=el('div','colors');c.append(...g.map(v=>{const b=el('button','',v.color||'стандарт');b.setAttribute('aria-pressed',v===p);
+    b.onclick=()=>{const y=d.scrollTop;show(g,v);d.scrollTop=y;d.querySelector('.colors [aria-pressed=true]').focus({preventScroll:true})};return b}));info.append(c)}
+  t.append(row('У нас',null,ours(p)==null?'по запросу':rub(ours(p)),'ours'));
+  if(fresh(p)){const n=el('small','',(shop(p)==='Ozon'?'С картой банка, на ':'Цена на ')+seen(p));
+    if(/^https:\/\//.test(p.market_url)){const a=el('a','','Проверить');a.href=p.market_url;a.target='_blank';a.rel='noopener';n.append('. ',a)}
+    t.append(row(shop(p),n,rub(p.market_price)))}
+  const buy=el('button','buy',ours(p)==null?'Узнать цену':'Оставить заявку'),close=el('button','close','Назад к каталогу');
+  buy.onclick=()=>order(p);close.onclick=()=>d.close();info.append(t,buy,close);
+  d.replaceChildren(top,info);if(!d.open){d.showModal();d.scrollTop=0}}
+const order=p=>send(p.id,p.id);
+function send(text,start){
+  const tg=window.Telegram&&Telegram.WebApp,url='https://t.me/'+data.bot+'?start='+start;
+  // Из кнопки меню бота initData пустой: тогда данные можно передать напрямую.
+  if(tg&&tg.platform!=='unknown'&&!tg.initData)tg.sendData(text);
+  else if(tg&&tg.platform!=='unknown')tg.openTelegramLink(url);
+  else location.href=url}
+$('q').addEventListener('input',e=>{query=e.target.value;cat='Все';draw()});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+$('card').addEventListener('click',e=>{if(e.target===$('card'))$('card').close()});
+addEventListener('load',()=>{const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();if(tg.isVersionAtLeast('6.1')){tg.setHeaderColor('#0b0914');tg.setBackgroundColor('#0b0914')}}});
+async function init(){
+  try{const inline=$('inline');data=inline?JSON.parse(inline.textContent):await (await fetch('products.json',{cache:'no-cache'})).json()}
+  catch(e){$('grid').textContent='Каталог не загрузился. Обновите страницу или напишите нам в чат.';return}
+  buildIndex();draw()}
+init();
+</script>
+</body>
+</html>
