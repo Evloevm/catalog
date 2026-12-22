@@ -22,6 +22,10 @@ a{color:var(--lime)}
 .find{padding:0 16px}
 .find input{width:100%;min-height:48px;padding:0 18px;border:1px solid var(--line);border-radius:24px;background:var(--card);color:var(--ink);font:inherit;font-size:16px}
 .find input::placeholder{color:var(--dim);opacity:1}
+.ask{background:var(--card);border-radius:18px;padding:20px;margin-bottom:32px}
+.ask h2{margin:0;font-size:22px;line-height:1.2}
+.ask p{margin:8px 0 16px;color:var(--dim)}
+.ask .buy{max-width:320px}
 #note{color:var(--dim)}
 #note p{margin:4px 0 12px}
 #note .buy{max-width:320px;margin-bottom:20px}
@@ -62,9 +66,10 @@ small{display:block;color:var(--dim);font-size:13px}
 <body>
 <header>
   <h1>Breaking <span>Store</span></h1>
-  <p>Цену и срок подтвердим в чате. Мы также продаём <a href="https://www.ozon.ru/seller/breakingstore/" target="_blank" rel="noopener">на Ozon</a>.</p>
+  <p>Выберите товар и напишите нам в Telegram. Мы также продаём <a href="https://www.ozon.ru/seller/breakingstore/" target="_blank" rel="noopener">на Ozon</a>.</p>
 </header>
-<main><div class="bar"><div class="find"><input id="q" type="search" placeholder="Найти, например айфон 17 про" aria-label="Поиск по каталогу" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div><nav id="cats" aria-label="Категории"></nav></div><div id="note" aria-live="polite"></div><div class="grid" id="grid"></div></main>
+<main><div class="bar"><div class="find"><input id="q" type="search" placeholder="Найти, например айфон 17 про" aria-label="Поиск по каталогу" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div><nav id="cats" aria-label="Категории"></nav></div><div id="note" aria-live="polite"></div><div class="grid" id="grid"></div>
+<section class="ask" id="ask"><h2>Не нашли нужный товар?</h2><p>Напишите нам в личные сообщения, какая модель нужна. Привезём под заказ.</p><button class="buy" id="askBtn">Написать в Telegram</button></section></main>
 <dialog id="card" aria-labelledby="title"></dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -149,8 +154,9 @@ function draw(){
   const list=[...groups.values()].filter(g=>g.some(p=>hit.has(p)));
   $('note').replaceChildren();
   if(res&&(!res.exact||!list.length)){
-    const b=el('button','buy','Спросить в чате');b.onclick=()=>send('find:'+query.trim().slice(0,200),'find');
+    const b=el('button','buy','Написать в Telegram');b.onclick=ask;
     $('note').append(el('p','',list.length?'Точного совпадения нет, вот похожее. Можем привезти под заказ.':'В каталоге такого нет. Напишите нам, поищем под заказ.'),b)}
+  $('ask').hidden=!!$('note').firstChild; // одного приглашения на экране хватит
   $('grid').replaceChildren(...list.map(g=>{
     const p=g.find(p=>hit.has(p)),b=el('button','item'),t=el('div','body');
     t.append(el('div','name',p.name),el('div','spec',p.spec+(g.length>1?' · '+plural(g.length):'')),el('div','price',priceText(p)));
@@ -167,16 +173,16 @@ function show(g,p){
   if(fresh(p)){const n=el('small','',(shop(p)==='Ozon'?'С картой банка, на ':'Цена на ')+seen(p));
     if(/^https:\/\//.test(p.market_url)){const a=el('a','','Проверить');a.href=p.market_url;a.target='_blank';a.rel='noopener';n.append('. ',a)}
     t.append(row(shop(p),n,rub(p.market_price)))}
-  const buy=el('button','buy',ours(p)==null?'Узнать цену':'Оставить заявку'),close=el('button','close','Назад к каталогу');
+  const buy=el('button','buy',ours(p)==null?'Узнать цену в Telegram':'Заказать в Telegram'),close=el('button','close','Назад к каталогу');
   buy.onclick=()=>order(p);close.onclick=()=>d.close();info.append(t,buy,close);
   d.replaceChildren(top,info);if(!d.open){d.showModal();d.scrollTop=0}}
-const order=p=>send(p.id,p.id);
-function send(text,start){
-  const tg=window.Telegram&&Telegram.WebApp,url='https://t.me/'+data.bot+'?start='+start;
-  // Из кнопки меню бота initData пустой: тогда данные можно передать напрямую.
-  if(tg&&tg.platform!=='unknown'&&!tg.initData)tg.sendData(text);
-  else if(tg&&tg.platform!=='unknown')tg.openTelegramLink(url);
-  else location.href=url}
+const order=p=>write('Здравствуйте! Хочу заказать: '+[p.name,p.spec,p.color].filter(Boolean).join(', ')+'. Цена в каталоге: '+(ours(p)==null?'по запросу':rub(ours(p)).replace(/\u00a0/g,' '))+'.');
+function ask(){const q=query.trim().slice(0,200);write(q?'Здравствуйте! Ищу товар: '+q:'Здравствуйте! Не нашёл в каталоге нужный товар: ')}
+// Открывает личный чат с продавцом, текст уже набран, клиенту остаётся отправить.
+function write(text){
+  const tg=window.Telegram&&Telegram.WebApp,url='https://t.me/'+data.manager+'?text='+encodeURIComponent(text);
+  if(tg&&tg.platform!=='unknown')tg.openTelegramLink(url);else location.href=url}
+$('askBtn').onclick=ask;
 $('q').addEventListener('input',e=>{query=e.target.value;cat='Все';draw()});
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
 $('card').addEventListener('click',e=>{if(e.target===$('card'))$('card').close()});
