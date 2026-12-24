@@ -87,8 +87,8 @@ let data,cat='Все',query='';
 
 // ---------- Поиск с опечатками ----------
 // Как ещё называют товары. Слева слово из каталога, справа варианты.
-const ALSO={lavender:'лаванда лавандовый',glacier:'глейшер глясиер ледниковый',sage:'сейдж',midnight:'миднайт темный',starlight:'старлайт',cosmic:'космик',deep:'дип',mist:'мист',sky:'скай',violet:'вайолет',citrus:'цитрус',blush:'блаш',plum:'плам',apple:'эпл эппл',iphone:'айфон apple эпл яблоко смартфон телефон',pro:'про',max:'макс',plus:'плюс',air:'эйр аир',
-dyson:'дайсон',samsung:'самсунг',galaxy:'галакси гэлакси',redmi:'редми xiaomi сяоми ксиоми',xiaomi:'сяоми ксиоми ксяоми',poco:'поко',watch:'вотч часы',bork:'борк borg борг',airpods:'аирподс эйрподс эирподс apple эпл',ultra:'ультра',neo:'нео',ipad:'айпад планшет',macbook:'макбук ноутбук apple эпл',honor:'хонор',huawei:'хуавей',jbl:'джибиэль колонка',supersonic:'суперсоник',blue:'блю',pink:'пинк',black:'блэк',silver:'сильвер',white:'вайт',gray:'грей',orange:'оранж',airwrap:'эйрврап аирврап',playstation:'плейстейшн плейстейшен плей стейшн play station ps пс плойка сони sony приставка консоль',slim:'слим',digital:'диджитал цифровая',
+const ALSO={nintendo:'нинтендо нинтэндо приставка консоль',switch:'свитч свич',titanium:'титаниум титан',mario:'марио',neon:'неон',lavender:'лаванда лавандовый',glacier:'глейшер глясиер ледниковый',sage:'сейдж',midnight:'миднайт темный',starlight:'старлайт',cosmic:'космик',deep:'дип',mist:'мист',sky:'скай',violet:'вайолет',citrus:'цитрус',blush:'блаш',plum:'плам',apple:'эпл эппл',iphone:'айфон apple эпл яблоко смартфон телефон',pro:'про',max:'макс',plus:'плюс',air:'эйр аир',
+dyson:'дайсон',samsung:'самсунг',galaxy:'галакси гэлакси',redmi:'редми xiaomi сяоми ксиоми',xiaomi:'сяоми ксиоми ксяоми',poco:'поко',watch:'вотч часы',bork:'борк borg борг',airpods:'аирподс эйрподс эирподс apple эпл',ultra:'ультра',neo:'нео',ipad:'айпад планшет apple эпл',macbook:'макбук ноутбук apple эпл',honor:'хонор',huawei:'хуавей',jbl:'джибиэль колонка',supersonic:'суперсоник',blue:'блю',pink:'пинк',black:'блэк',silver:'сильвер',white:'вайт',gray:'грей',orange:'оранж',airwrap:'эйрврап аирврап',playstation:'плейстейшн плейстейшен плей стейшн play station ps пс плойка сони sony приставка консоль',slim:'слим',digital:'диджитал цифровая',
 станция:'алиса колонка station yandex',лайт:'lite light',мини:'mini',стрит:'street',дуо:'duo',яндекс:'yandex алиса',лампа:'светильник',
 черный:'black',белый:'white',синий:'blue',голубой:'blue',розовый:'pink',зеленый:'green',фиолетовый:'purple сиреневый',оранжевый:'orange',
 серебристый:'silver серебряный',золотой:'gold',бордовый:'red красный вишневый',красный:'red',серый:'gray grey',коралловый:'coral',бежевый:'beige'};
@@ -107,7 +107,7 @@ function dist(a,b){ // число ошибок: замена, пропуск, л
     if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}
   return d[a.length][b.length]}
 let vocab,colors;
-const FAMILY=new Set(['iphone','dyson','samsung','redmi','xiaomi','poco','watch','bork','airpods','ipad','macbook','honor','huawei','jbl','playstation','станция','яндекс','лампа'].flatMap(w=>[w,...words(ALSO[w]||'')]).map(norm));
+const FAMILY=new Set(['nintendo','switch','iphone','dyson','samsung','redmi','xiaomi','poco','watch','bork','airpods','ipad','macbook','honor','huawei','jbl','playstation','станция','яндекс','лампа'].flatMap(w=>[w,...words(ALSO[w]||'')]).map(norm));
 // Что важнее, если всё сразу не совпало: тип товара, потом модель, память, цвет.
 const weight=t=>{const a=[...t.set];return !a.length?0:a.some(w=>FAMILY.has(w))?20:a.every(w=>colors.has(w))?1:a.every(w=>/^\d{3}/.test(w))?2:4};
 function buildIndex(){vocab=new Set(FAMILY);colors=new Set();
