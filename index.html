@@ -183,7 +183,7 @@ function row(label,note,value,cls){const r=el('tr',cls),h=el('th','',label);h.sc
 function show(g,p){
   const d=$('card'),top=el('div','top'),info=el('div','info'),t=el('table'),h=el('h2','',p.name);h.id='title';
   top.append(photo(p));info.append(h,el('div','spec',p.spec));
-  for(const k of DIMS){const vs=values(g,k);if(vs.length<2)continue;
+  for(const k of DIMS){const vs=values(g,k);if(!vs.length||(vs.length<2&&(k==='Размер'||k==='Вариант')))continue;
     const c=el('div','colors');c.setAttribute('role','group');c.setAttribute('aria-label',k);
     c.append(...vs.map(v=>{const b=el('button','',v),on=p.dims[k]===v,to=pick(g,p,k,v);
       b.setAttribute('aria-pressed',on);
