@@ -46,10 +46,12 @@ nav button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);co
 dialog{width:100%;max-width:520px;max-height:94dvh;margin:auto auto 0;padding:0;border:0;border-radius:18px 18px 0 0;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:#000b}
 .top{padding:16px 16px 0}
-.top .photo{width:min(62%,38dvh);margin:auto}
+.top .photo{width:min(56%,32dvh);margin:auto}
 .info{padding:16px 16px calc(12px + env(safe-area-inset-bottom))}
 .info h2{margin:0;font-size:24px;line-height:1.15}
-.colors{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.dim{margin-top:14px;font-size:14px;color:var(--dim)}
+.colors{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.colors .other{border-style:dashed;color:var(--dim)}
 .colors button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:none}
 .colors button[aria-pressed=true]{border:2px solid var(--lime);font-weight:600}
 table{width:100%;border-collapse:collapse;margin:14px 0}
@@ -60,7 +62,8 @@ td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 small{display:block;color:var(--dim);font-size:13px}
 .buy,.close{width:100%;min-height:50px;border-radius:25px;border:0;font-weight:700}
 .buy{background:var(--lime);color:#14170a}
-.close{background:none;font-weight:500}
+dialog .buy{position:sticky;bottom:12px;box-shadow:0 0 0 12px var(--card)}
+.close{background:none;margin-top:12px;font-weight:500}
 </style>
 </head>
 <body>
@@ -74,11 +77,11 @@ small{display:block;color:var(--dim);font-size:13px}
 const $=id=>document.getElementById(id);
 const rub=n=>n.toLocaleString('ru-RU')+'\u00a0₽';
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
-function photo(p){
+function photo(p,spare){
   const box=el('div','photo'),plate=el('div','plate',p.name),i=el('img');
   plate.append(el('span','',p.spec));
   i.alt='';i.loading='lazy';i.referrerPolicy='no-referrer';i.onerror=()=>i.remove();
-  box.append(plate);if(p.photo){i.src=p.photo;box.append(i)}return box}
+  box.append(plate);const src=p.photo||spare;if(src){i.src=src;box.append(i)}return box}
 // Сравнение показываем, только если цену маркетплейса проверяли не раньше недели назад.
 const seen=p=>p.market_date||data.market_date;
 const fresh=p=>{const [d,m,y]=seen(p).split('.');return !!p.market_price&&Date.now()-new Date(y,m-1,d)<8*864e5};
@@ -144,12 +147,24 @@ function ours(p){
   return Math.floor(p.market_price*(100-data.discount_percent)/10000)*100}
 const priceText=p=>ours(p)==null?'Цена по запросу':rub(ours(p));
 function plural(n){const a=n%10,b=n%100;return n+(a===1&&b!==11?' цвет':a>1&&a<5&&(b<12||b>14)?' цвета':' цветов')}
+// Из характеристик выделяем то, что клиент выбирает внутри карточки.
+const DIMS=['Цвет','Память','SIM','Размер','Вариант'];
+function dims(p){const o={Цвет:p.color},rest=[];
+  for(const x of p.spec.split(', '))if(/\d\s*(ГБ|ТБ)/.test(x)&&!o.Память)o.Память=x;else if(/SIM/.test(x))o.SIM=x;else if(/^\d+ мм$/.test(x))o.Размер=x;else rest.push(x);
+  o.Вариант=rest.join(', ');return o}
+const size=x=>{const m=x.match(/([\d]+)\s*(ГБ|ТБ|мм)/);return m?m[1]*(m[2]==='ТБ'?1024:1):0};
+function values(g,k){const v=[...new Set(g.map(p=>p.dims[k]||'').filter(Boolean))];return k==='Память'||k==='Размер'?v.sort((a,b)=>size(a)-size(b)):v}
+// Товар с нужным значением, который меньше всего меняет остальной выбор.
+function pick(g,p,k,v){const w={Цвет:4,Память:3,Размер:3,Вариант:2,SIM:1};
+  const score=x=>DIMS.reduce((s,n)=>s+(n!==k&&x.dims[n]===p.dims[n]?w[n]:0),0);
+  return g.filter(x=>x.dims[k]===v).sort((a,b)=>score(b)-score(a))[0]}
+const cheapest=g=>g.reduce((a,b)=>(ours(b)??1e9)<(ours(a)??1e9)?b:a);
 function draw(){
   const cats=['Все',...new Set(data.products.map(p=>p.category))];
   $('cats').replaceChildren(...cats.map(c=>{const b=el('button','',c);b.setAttribute('aria-pressed',c===cat);b.onclick=()=>{cat=c;draw()};return b}));
   const groups=new Map();
   const res=words(query).length||query.trim()?search(query):null,hit=new Set(res?res.items:data.products);
-  for(const p of data.products)if(cat==='Все'||p.category===cat){const k=p.name+'|'+p.spec;groups.has(k)?groups.get(k).push(p):groups.set(k,[p])}
+  for(const p of data.products)if(cat==='Все'||p.category===cat){const k=p.name;groups.has(k)?groups.get(k).push(p):groups.set(k,[p])}
   const list=[...groups.values()].filter(g=>g.some(p=>hit.has(p)));
   $('note').replaceChildren();
   if(res&&(!res.exact||!list.length)){
@@ -157,22 +172,30 @@ function draw(){
     $('note').append(el('p','',list.length?'Точного совпадения нет, вот похожее. Напишите нам, достанем нужное.':'В каталоге такого нет, но мы достанем. Напишите нам.'),b)}
   $('ask').hidden=!!$('note').firstChild; // одного приглашения на экране хватит
   $('grid').replaceChildren(...list.map(g=>{
-    const p=g.find(p=>hit.has(p)),b=el('button','item'),t=el('div','body');
-    t.append(el('div','name',p.name),el('div','spec',p.spec+(g.length>1?' · '+plural(g.length):'')),el('div','price',priceText(p)));
+    const h=g.filter(p=>hit.has(p)),p=cheapest(h),b=el('button','item'),t=el('div','body');
+    const mem=values(g,'Память').length>1?values(g,'Память'):values(g,'Размер'),col=values(g,'Цвет').length,many=new Set(h.map(ours)).size>1&&ours(p)!=null;
+    const spec=mem.length>1?mem.map((m,i)=>i<mem.length-1&&/ГБ/.test(m)&&/ГБ/.test(mem[i+1])?m.replace(' ГБ',''):m).join(' / '):values(g,'Вариант').length>1?'':p.spec;
+    t.append(el('div','name',p.name),el('div','spec',[spec,col>1?plural(col):''].filter(Boolean).join(' · ')),el('div','price',(many?'от ':'')+priceText(p)));
     if(fresh(p))t.append(el('div','market',shop(p)+(shop(p)==='Ozon'?' с картой: ':': ')+rub(p.market_price)));
     const o=ours(p);if(o!=null&&fresh(p)&&p.market_price>o)t.append(el('div','save','Дешевле на '+rub(p.market_price-o)));
-    b.append(photo(p),t);b.onclick=()=>show(g,p);return b}))}
+    b.append(photo(p,(h.find(x=>x.photo)||{}).photo),t);b.onclick=()=>show(g,p);return b}))}
 function row(label,note,value,cls){const r=el('tr',cls),h=el('th','',label);h.scope='row';if(note)h.append(note);r.append(h,el('td','',value));return r}
 function show(g,p){
   const d=$('card'),top=el('div','top'),info=el('div','info'),t=el('table'),h=el('h2','',p.name);h.id='title';
   top.append(photo(p));info.append(h,el('div','spec',p.spec));
-  if(g.length>1){const c=el('div','colors');c.append(...g.map(v=>{const b=el('button','',v.color||'стандарт');b.setAttribute('aria-pressed',v===p);
-    b.onclick=()=>{const y=d.scrollTop;show(g,v);d.scrollTop=y;d.querySelector('.colors [aria-pressed=true]').focus({preventScroll:true})};return b}));info.append(c)}
+  for(const k of DIMS){const vs=values(g,k);if(vs.length<2)continue;
+    const c=el('div','colors');c.setAttribute('role','group');c.setAttribute('aria-label',k);
+    c.append(...vs.map(v=>{const b=el('button','',v),on=p.dims[k]===v,to=pick(g,p,k,v);
+      b.setAttribute('aria-pressed',on);
+      // Такого сочетания нет: нажать можно, но поменяется и другой параметр.
+      if(DIMS.some(n=>n!==k&&to.dims[n]!==p.dims[n]))b.className='other';
+      b.onclick=()=>{const y=d.scrollTop;show(g,to);d.scrollTop=y;const n=[...d.querySelectorAll('.colors')].find(x=>x.getAttribute('aria-label')===k);n.querySelector('[aria-pressed=true]').focus({preventScroll:true})};return b}));
+    info.append(el('div','dim',k),c)}
   t.append(row('У нас',el('small','','Гарантия 1 год'),ours(p)==null?'по запросу':rub(ours(p)),'ours'));
   if(fresh(p)){const n=el('small','',(shop(p)==='Ozon'?'С картой банка, на ':'Цена на ')+seen(p));
     if(/^https:\/\//.test(p.market_url)){const a=el('a','','Проверить');a.href=p.market_url;a.target='_blank';a.rel='noopener';n.append('. ',a)}
     t.append(row(shop(p),n,rub(p.market_price)))}
-  const buy=el('button','buy',ours(p)==null?'Узнать цену в Telegram':'Заказать в Telegram'),close=el('button','close','Назад к каталогу');
+  const buy=el('button','buy',ours(p)==null?'Узнать цену в Telegram':'Заказать за '+rub(ours(p))),close=el('button','close','Назад к каталогу');
   buy.onclick=()=>order(p);close.onclick=()=>d.close();info.append(t,buy,close);
   d.replaceChildren(top,info);if(!d.open){d.showModal();d.scrollTop=0}}
 const order=p=>write('Здравствуйте! Хочу заказать: '+[p.name,p.spec,p.color].filter(Boolean).join(', ')+'. Цена в каталоге: '+(ours(p)==null?'по запросу':rub(ours(p)).replace(/\u00a0/g,' '))+'.');
@@ -189,6 +212,7 @@ addEventListener('load',()=>{const tg=window.Telegram&&Telegram.WebApp;if(tg){tg
 async function init(){
   try{const inline=$('inline');data=inline?JSON.parse(inline.textContent):await (await fetch('products.json',{cache:'no-cache'})).json()}
   catch(e){$('grid').textContent='Каталог не загрузился. Обновите страницу или напишите нам в чат.';return}
+  for(const p of data.products)p.dims=dims(p);
   buildIndex();draw()}
 init();
 </script>
