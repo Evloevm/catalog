@@ -49,6 +49,7 @@ dialog::backdrop{background:#000b}
 .top .photo{width:min(56%,32dvh);margin:auto}
 .info{padding:16px 16px calc(12px + env(safe-area-inset-bottom))}
 .info h2{margin:0;font-size:24px;line-height:1.15}
+.hint{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:#ffffff0f;font-size:15px}
 .dim{margin-top:14px;font-size:14px;color:var(--dim)}
 .colors{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .colors .other{border-style:dashed;color:var(--dim)}
@@ -191,6 +192,7 @@ function show(g,p){
       if(DIMS.some(n=>n!==k&&to.dims[n]!==p.dims[n]))b.className='other';
       b.onclick=()=>{const y=d.scrollTop;show(g,to);d.scrollTop=y;const n=[...d.querySelectorAll('.colors')].find(x=>x.getAttribute('aria-label')===k);n.querySelector('[aria-pressed=true]').focus({preventScroll:true})};return b}));
     info.append(el('div','dim',k),c)}
+  if(p.note)info.append(el('p','hint',p.note));
   t.append(row('У нас',el('small','','Гарантия 1 год'),ours(p)==null?'по запросу':rub(ours(p)),'ours'));
   if(fresh(p)){const n=el('small','',(shop(p)==='Ozon'?'С картой банка, на ':'Цена на ')+seen(p));
     if(/^https:\/\//.test(p.market_url)){const a=el('a','','Проверить');a.href=p.market_url;a.target='_blank';a.rel='noopener';n.append('. ',a)}
