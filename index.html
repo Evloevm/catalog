@@ -91,7 +91,7 @@ let data,cat='Все',query='';
 
 // ---------- Поиск с опечатками ----------
 // Как ещё называют товары. Слева слово из каталога, справа варианты.
-const ALSO={nintendo:'нинтендо нинтэндо приставка консоль',switch:'свитч свич',titanium:'титаниум титан',mario:'марио',neon:'неон',lavender:'лаванда лавандовый',glacier:'глейшер глясиер ледниковый',sage:'сейдж',midnight:'миднайт темный',starlight:'старлайт',cosmic:'космик',deep:'дип',mist:'мист',sky:'скай',violet:'вайолет',citrus:'цитрус',blush:'блаш',plum:'плам',apple:'эпл эппл',iphone:'айфон apple эпл яблоко смартфон телефон',pro:'про',max:'макс',plus:'плюс',air:'эйр аир',
+const ALSO={canon:'канон кэнон кенон фотокамера фотик',powershot:'пауэршот повершот',камера:'фотоаппарат фотокамера фотик фото camera',mark:'марк',nintendo:'нинтендо нинтэндо приставка консоль',switch:'свитч свич',titanium:'титаниум титан',mario:'марио',neon:'неон',lavender:'лаванда лавандовый',glacier:'глейшер глясиер ледниковый',sage:'сейдж',midnight:'миднайт темный',starlight:'старлайт',cosmic:'космик',deep:'дип',mist:'мист',sky:'скай',violet:'вайолет',citrus:'цитрус',blush:'блаш',plum:'плам',apple:'эпл эппл',iphone:'айфон apple эпл яблоко смартфон телефон',pro:'про',max:'макс',plus:'плюс',air:'эйр аир',
 dyson:'дайсон',samsung:'самсунг',galaxy:'галакси гэлакси',redmi:'редми xiaomi сяоми ксиоми',xiaomi:'сяоми ксиоми ксяоми',poco:'поко',watch:'вотч часы',bork:'борк borg борг',airpods:'аирподс эйрподс эирподс apple эпл',ultra:'ультра',neo:'нео',ipad:'айпад планшет apple эпл',macbook:'макбук ноутбук apple эпл',honor:'хонор',huawei:'хуавей',jbl:'джибиэль колонка',supersonic:'суперсоник',blue:'блю',pink:'пинк',black:'блэк',silver:'сильвер',white:'вайт',gray:'грей',orange:'оранж',airwrap:'эйрврап аирврап',playstation:'плейстейшн плейстейшен плей стейшн play station ps пс плойка сони sony приставка консоль',slim:'слим',digital:'диджитал цифровая',
 станция:'алиса колонка station yandex',лайт:'lite light',мини:'mini',стрит:'street',дуо:'duo',яндекс:'yandex алиса',лампа:'светильник',
 черный:'black',белый:'white',синий:'blue',голубой:'blue',розовый:'pink',зеленый:'green',фиолетовый:'purple сиреневый',оранжевый:'orange',
@@ -111,7 +111,7 @@ function dist(a,b){ // число ошибок: замена, пропуск, л
     if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}
   return d[a.length][b.length]}
 let vocab,colors;
-const FAMILY=new Set(['nintendo','switch','iphone','dyson','samsung','redmi','xiaomi','poco','watch','bork','airpods','ipad','macbook','honor','huawei','jbl','playstation','станция','яндекс','лампа'].flatMap(w=>[w,...words(ALSO[w]||'')]).map(norm));
+const FAMILY=new Set(['canon','камера','nintendo','switch','iphone','dyson','samsung','redmi','xiaomi','poco','watch','bork','airpods','ipad','macbook','honor','huawei','jbl','playstation','станция','яндекс','лампа'].flatMap(w=>[w,...words(ALSO[w]||'')]).map(norm));
 // Что важнее, если всё сразу не совпало: тип товара, потом модель, память, цвет.
 const weight=t=>{const a=[...t.set];return !a.length?0:a.some(w=>FAMILY.has(w))?20:a.every(w=>colors.has(w))?1:a.every(w=>/^\d{3}/.test(w))?2:4};
 function buildIndex(){vocab=new Set(FAMILY);colors=new Set();
@@ -160,19 +160,30 @@ function pick(g,p,k,v){const w={Цвет:4,Память:3,Размер:3,Вар�
   const score=x=>DIMS.reduce((s,n)=>s+(n!==k&&x.dims[n]===p.dims[n]?w[n]:0),0);
   return g.filter(x=>x.dims[k]===v).sort((a,b)=>score(b)-score(a))[0]}
 const cheapest=g=>g.reduce((a,b)=>(ours(b)??1e9)<(ours(a)??1e9)?b:a);
+// Все айфоны живут в одном разделе, а на главном экране в одном окне.
+const sect=p=>/^iPhone/.test(p.category)?'iPhone':p.category;
+function models(n){const a=n%10,b=n%100;return n+(a===1&&b!==11?' модель':a>1&&a<5&&(b<12||b>14)?' модели':' моделей')}
+function phones(gs){
+  const all=gs.flat(),p=cheapest(all),b=el('button','item'),t=el('div','body');
+  const nums=[...new Set(all.map(x=>x.category.replace('iPhone','').trim()).filter(Boolean))].sort((x,y)=>y-x);
+  t.append(el('div','name','iPhone'),el('div','spec',[nums.length>1?nums.slice(0,-1).join(', ')+' и '+nums.at(-1):nums[0],models(gs.length)].filter(Boolean).join(' · ')),el('div','price',(ours(p)==null?'':'от ')+priceText(p)));
+  b.append(photo({name:'iPhone',spec:'все модели',photo:'iphone.jpg'},all[0].photo),t);
+  b.onclick=()=>{cat='iPhone';draw();scrollTo(0,$('ask').getBoundingClientRect().bottom+scrollY)};return b}
 function draw(){
-  const cats=['Все',...new Set(data.products.map(p=>p.category))];
+  const cats=['Все',...new Set(data.products.map(sect))];
   $('cats').replaceChildren(...cats.map(c=>{const b=el('button','',c);b.setAttribute('aria-pressed',c===cat);b.onclick=()=>{cat=c;draw()};return b}));
   const groups=new Map();
   const res=words(query).length||query.trim()?search(query):null,hit=new Set(res?res.items:data.products);
-  for(const p of data.products)if(cat==='Все'||p.category===cat){const k=p.name;groups.has(k)?groups.get(k).push(p):groups.set(k,[p])}
+  for(const p of data.products)if(cat==='Все'||sect(p)===cat){const k=p.name;groups.has(k)?groups.get(k).push(p):groups.set(k,[p])}
   const list=[...groups.values()].filter(g=>g.some(p=>hit.has(p)));
   $('note').replaceChildren();
   if(res&&(!res.exact||!list.length)){
     const b=el('button','buy','Написать в Telegram');b.onclick=ask;
     $('note').append(el('p','',list.length?'Точного совпадения нет, вот похожее. Напишите нам, достанем нужное.':'В каталоге такого нет, но мы достанем. Напишите нам.'),b)}
   $('ask').hidden=!!$('note').firstChild; // одного приглашения на экране хватит
-  $('grid').replaceChildren(...list.map(g=>{
+  const fold=!res&&cat==='Все'?list.filter(g=>sect(g[0])==='iPhone'):[];
+  $('grid').replaceChildren(...list.filter(g=>g===fold[0]||!fold.includes(g)).map(g=>{
+    if(g===fold[0])return phones(fold);
     const h=g.filter(p=>hit.has(p)),p=cheapest(h),b=el('button','item'),t=el('div','body');
     const mem=values(g,'Память').length>1?values(g,'Память'):values(g,'Размер'),col=values(g,'Цвет').length,many=new Set(h.map(ours)).size>1&&ours(p)!=null;
     const spec=mem.length>1?mem.map((m,i)=>i<mem.length-1&&/ГБ/.test(m)&&/ГБ/.test(mem[i+1])?m.replace(' ГБ',''):m).join(' / '):values(g,'Вариант').length>1?'':p.spec;
