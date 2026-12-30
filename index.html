@@ -55,6 +55,13 @@ dialog::backdrop{background:#000b}
 .colors .other{border-style:dashed;color:var(--dim)}
 .colors button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:none}
 .colors button[aria-pressed=true]{border:2px solid var(--lime);font-weight:600}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+.vs>div{padding:12px 14px;border:1px solid var(--line);border-radius:14px}
+.vs .mine{border-color:var(--lime);background:#c8ee3e1a}
+.vs b{display:block;margin-top:2px;font-size:clamp(18px,5.6vw,23px);line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vs .mine b{color:var(--lime)}
+.vs p{grid-column:1/-1;margin:0;font-size:13px;color:var(--dim)}
+.vs strong{display:block;font-size:16px;color:var(--lime)}
 table{width:100%;border-collapse:collapse;margin:14px 0}
 th,td{padding:10px 0;border-top:1px solid var(--line);text-align:left;font-weight:400}
 td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -87,6 +94,8 @@ function photo(p,spare){
 const seen=p=>p.market_date||data.market_date;
 const fresh=p=>{const [d,m,y]=seen(p).split('.');return !!p.market_price&&Date.now()-new Date(y,m-1,d)<8*864e5};
 const shop=p=>p.market_name||data.market_name;
+// Плашка «Цена на Ozon / Цена у нас» нужна, только когда у нас правда дешевле.
+const cheaper=p=>fresh(p)&&ours(p)!=null&&p.market_price>ours(p);
 let data,cat='Все',query='';
 
 // ---------- Поиск с опечатками ----------
@@ -188,8 +197,7 @@ function draw(){
     const mem=values(g,'Память').length>1?values(g,'Память'):values(g,'Размер'),col=values(g,'Цвет').length,many=new Set(h.map(ours)).size>1&&ours(p)!=null;
     const spec=mem.length>1?mem.map((m,i)=>i<mem.length-1&&/ГБ/.test(m)&&/ГБ/.test(mem[i+1])?m.replace(' ГБ',''):m).join(' / '):values(g,'Вариант').length>1?'':p.spec;
     t.append(el('div','name',p.name),el('div','spec',[spec,col>1?plural(col):''].filter(Boolean).join(' · ')),el('div','price',(many?'от ':'')+priceText(p)));
-    if(fresh(p))t.append(el('div','market',shop(p)+(shop(p)==='Ozon'?' с картой: ':': ')+rub(p.market_price)));
-    const o=ours(p);if(o!=null&&fresh(p)&&p.market_price>o)t.append(el('div','save','Дешевле на '+rub(p.market_price-o)));
+    if(cheaper(p))t.append(el('div','market','На '+shop(p)+': '+rub(p.market_price)),el('div','save','Дешевле на '+rub(p.market_price-ours(p))));
     b.append(photo(p,(h.find(x=>x.photo)||{}).photo),t);b.onclick=()=>show(g,p);return b}))}
 function row(label,note,value,cls){const r=el('tr',cls),h=el('th','',label);h.scope='row';if(note)h.append(note);r.append(h,el('td','',value));return r}
 function show(g,p){
@@ -204,12 +212,16 @@ function show(g,p){
       b.onclick=()=>{const y=d.scrollTop;show(g,to);d.scrollTop=y;const n=[...d.querySelectorAll('.colors')].find(x=>x.getAttribute('aria-label')===k);n.querySelector('[aria-pressed=true]').focus({preventScroll:true})};return b}));
     info.append(el('div','dim',k),c)}
   if(p.note)info.append(el('p','hint',p.note));
-  t.append(row('У нас',el('small','','Гарантия 1 год'),ours(p)==null?'по запросу':rub(ours(p)),'ours'));
-  if(fresh(p)){const n=el('small','',(shop(p)==='Ozon'?'С картой банка, на ':'Цена на ')+seen(p));
-    if(/^https:\/\//.test(p.market_url)){const a=el('a','','Проверить');a.href=p.market_url;a.target='_blank';a.rel='noopener';n.append('. ',a)}
-    t.append(row(shop(p),n,rub(p.market_price)))}
+  let deal=t;
+  if(cheaper(p)){
+    const side=(label,sum,cls)=>{const x=el('div',cls,label);x.append(el('b','',rub(sum)));return x};
+    const n=el('p');n.append(el('strong','','Дешевле на '+rub(p.market_price-ours(p))),'Цена '+shop(p)+' со скидками на '+seen(p)+'. ');
+    if(/^https:\/\//.test(p.market_url)){const a=el('a','','Проверить');a.href=p.market_url;a.target='_blank';a.rel='noopener';n.append(a)}
+    n.append(' Гарантия 1 год.');
+    deal=el('div','vs');deal.append(side('Цена на '+shop(p),p.market_price),side('Цена в Breaking Store',ours(p),'mine'),n)}
+  else t.append(row('У нас',el('small','','Гарантия 1 год'),ours(p)==null?'по запросу':rub(ours(p)),'ours'));
   const buy=el('button','buy',ours(p)==null?'Узнать цену в Telegram':'Заказать за '+rub(ours(p))),close=el('button','close','Назад к каталогу');
-  buy.onclick=()=>order(p);close.onclick=()=>d.close();info.append(t,buy,close);
+  buy.onclick=()=>order(p);close.onclick=()=>d.close();info.append(deal,buy,close);
   d.replaceChildren(top,info);if(!d.open){d.showModal();d.scrollTop=0}}
 const order=p=>write('Здравствуйте! Хочу заказать: '+[p.name,p.spec,p.color].filter(Boolean).join(', ')+'. Цена в каталоге: '+(ours(p)==null?'по запросу':rub(ours(p)).replace(/\u00a0/g,' '))+'.');
 function ask(){const q=query.trim().slice(0,200);write(q?'Здравствуйте! Ищу товар: '+q:'Здравствуйте! Не нашёл в каталоге нужный товар: ')}
